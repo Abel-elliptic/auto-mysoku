@@ -17,7 +17,7 @@ import math
 from dataclasses import dataclass
 from io import BytesIO
 
-from PIL import Image, ImageDraw, ImageFont
+from PIL import Image, ImageDraw, ImageFont, ImageOps
 
 from autohp.errors import PermanentError
 from autohp.template_config import TemplateConfig, TextField
@@ -96,7 +96,11 @@ def composite_flyer(
             # ジョブ全体をERRORにする前提のため、ここに到達するのは任意画像の欠損のみ。
             continue
 
-        slot_img = Image.open(BytesIO(img_bytes)).convert("RGBA")
+        # スマホ等で撮影した写真はEXIFのOrientationタグに実際の向きが別途記録されており、
+        # Image.open()はこれを無視して生のピクセルデータのまま読み込む（エクスプローラー等の
+        # ビューアはEXIFを見て正しい向きで表示するため、見た目と合成結果がズレる原因になる）。
+        # exif_transpose()でピクセル自体を正しい向きに回転させてから使う。
+        slot_img = ImageOps.exif_transpose(Image.open(BytesIO(img_bytes))).convert("RGBA")
         fitted = _fit_image(slot_img, slot.width_px, slot.height_px, slot.fit)
         canvas.paste(fitted.convert("RGB"), (slot.x_px, slot.y_px), fitted if fitted.mode == "RGBA" else None)
 
